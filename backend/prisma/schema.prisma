@@ -1,0 +1,181 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  MERCHANT
+}
+
+enum OrderStatus {
+  PENDING
+  PAYMENT_PENDING
+  CONFIRMED
+  PAYMENT_FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  CREATED
+  PROCESSING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum LedgerEntryType {
+  PAYMENT_CAPTURED
+  REFUND
+}
+
+enum NotificationType {
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  ORDER_CONFIRMED
+  ORDER_CANCELLED
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+}
+
+model User {
+  id            String         @id @default(uuid())
+  name          String
+  email         String         @unique
+  password_hash String
+  role          Role           @default(CUSTOMER)
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+  orders        Order[]
+  payments      Payment[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  name        String
+  description String
+  price       Int // Smallest currency unit (paise: ₹1 = 100 paise)
+  currency    String      @default("INR")
+  image_url   String
+  category    String
+  created_at  DateTime    @default(now())
+  updated_at  DateTime    @updatedAt
+  inventory   Inventory?
+  order_items OrderItem[]
+
+  @@map("products")
+}
+
+model Inventory {
+  id                 String   @id @default(uuid())
+  product_id         String   @unique
+  available_quantity Int      @default(0)
+  reserved_quantity  Int      @default(0)
+  sold_quantity      Int      @default(0)
+  updated_at         DateTime @updatedAt
+  product            Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@map("inventory")
+}
+
+model Order {
+  id               String         @id @default(uuid())
+  user_id          String
+  total_amount     Int // Smallest currency unit (paise)
+  currency         String         @default("INR")
+  status           OrderStatus    @default(PENDING)
+  shipping_address Json?
+  created_at       DateTime       @default(now())
+  updated_at       DateTime       @updatedAt
+  user             User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  order_items      OrderItem[]
+  payments         Payment[]
+  notifications    Notification[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  order_id   String
+  product_id String
+  quantity   Int
+  unit_price Int // Smallest currency unit (paise)
+  order      Order    @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [product_id], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+model Payment {
+  id               String           @id @default(uuid())
+  order_id         String
+  user_id          String
+  amount           Int // Smallest currency unit (paise)
+  currency         String           @default("INR")
+  status           PaymentStatus    @default(CREATED)
+  provider         String
+  idempotency_key  String?
+  transaction_hash String?
+  created_at       DateTime         @default(now())
+  updated_at       DateTime         @updatedAt
+  order            Order            @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  payment_attempts PaymentAttempt[]
+  ledger_entries   LedgerEntry[]
+
+  @@map("payments")
+}
+
+model PaymentAttempt {
+  id                 String   @id @default(uuid())
+  payment_id         String
+  provider           String
+  attempt_number     Int
+  status             String
+  provider_reference String?
+  error_code         String?
+  created_at         DateTime @default(now())
+  payment            Payment  @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+
+  @@map("payment_attempts")
+}
+
+model LedgerEntry {
+  id         String          @id @default(uuid())
+  payment_id String
+  entry_type LedgerEntryType
+  amount     Int // Smallest currency unit (paise)
+  currency   String          @default("INR")
+  reference  String
+  created_at DateTime        @default(now())
+  payment    Payment         @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+
+  @@map("ledger_entries")
+}
+
+model Notification {
+  id         String             @id @default(uuid())
+  user_id    String
+  order_id   String?
+  type       NotificationType
+  message    String
+  status     NotificationStatus @default(UNREAD)
+  created_at DateTime           @default(now())
+  user       User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  order      Order?             @relation(fields: [order_id], references: [id], onDelete: SetNull)
+
+  @@map("notifications")
+}

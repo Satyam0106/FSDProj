@@ -1,0 +1,16 @@
+{
+  "name": "payflow-x-threadly-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PayFlow Payment Orchestrator x Threadly E-Commerce Platform",
+  "scripts": {
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "test": "cd backend && npm test",
+    "seed": "cd backend && npm run seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "prisma:generate": "cd backend && npm run prisma:generate",
+    "prisma:push": "cd backend && npm run prisma:push"
+  }
+}
